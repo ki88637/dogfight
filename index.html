@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>狗狗特攻隊</title>
+    <title>噠噠汪汪：狗狗特攻隊 - 網頁連線版</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
     <style>
@@ -1554,10 +1554,10 @@
                 const now = Date.now();
                 if (!snap.exists()) {
                     const initGems = [];
-                    for (let i = 0; i < 24; i++) {
-                        const a = (i / 24) * Math.PI * 2;
-                        const r = 100 + (i % 4) * 110;
-                        initGems.push({ id: 'io_g_' + i, x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r), val: 8, color: '#34D399' });
+                    for (let i = 0; i < 60; i++) {
+                        const a = (i / 60) * Math.PI * 2 + (i % 5) * 0.13;
+                        const r = 160 + (i % 6) * 230;
+                        initGems.push({ id: 'io_g_' + i, x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r), val: (i % 5 === 0 ? 14 : 8), color: (i % 5 === 0 ? '#FACC15' : '#34D399') });
                     }
                     await fsMod.setDoc(roomRef, {
                         status: 'playing',
@@ -1573,7 +1573,7 @@
                 isIoMode = true;
 
                 const spawnAng = Math.random() * Math.PI * 2;
-                const spawnR = 140 + Math.random() * 220;
+                const spawnR = 260 + Math.random() * 980;
                 const startX = Math.round(Math.cos(spawnAng) * spawnR);
                 const startY = Math.round(Math.sin(spawnAng) * spawnR);
 
@@ -2096,7 +2096,7 @@
                 isPvp: true,
                 isIoMode: false,
                 isBotMatch: !!roomData.isBotMatch,
-                arenaRadius: 500,
+                arenaRadius: 720,
                 stage: { id: 99, name: '線上競技場', bossName: oppData.name, bgA: '#17132B', bgB: '#0F172A', gridColor: 'rgba(244, 63, 94, 0.14)', duration: 180 },
                 diffKey: 'normal',
                 diff: difficulties.normal,
@@ -2200,7 +2200,7 @@
                 isPvp: true,
                 isIoMode: true,
                 isBotMatch: false,
-                arenaRadius: 680,
+                arenaRadius: 1600,
                 stage: { id: 99, name: '全服 .io 大亂鬥', bossName: '全服狗狗', bgA: '#11192E', bgB: '#080D1A', gridColor: 'rgba(56, 189, 248, 0.14)', duration: 999999 },
                 diffKey: 'normal',
                 diff: difficulties.normal,
@@ -2303,6 +2303,18 @@
             p.hp = Math.max(0, p.hp - safeDmg);
             p.invuln = 12;
             if (attackerUid) p.lastHitBy = attackerUid;
+            battle.screenShake = Math.max(battle.screenShake, 5);
+            addParticles(p.x, p.y, '#FB7185', 6);
+            if (battle.floatTexts.length < 35) {
+                battle.floatTexts.push({
+                    x: p.x + (Math.random() - 0.5) * 18,
+                    y: p.y - 26,
+                    text: `-${Math.round(safeDmg)}`,
+                    color: '#FB7185',
+                    size: 14,
+                    life: 24
+                });
+            }
             updatePvpHUD();
 
             if (p.hp <= 0 && !p.isDead) {
@@ -3369,22 +3381,169 @@
 
                 b.oppOrbitBalls = [];
                 activeOpps.forEach(opp => {
-                    if (opp.skills && opp.skills.w_ball > 0) {
-                        const cnt = opp.skills.w_ball + 1;
+                    const sk = opp.skills || { w_bone: 1 };
+                    const isVisualOnly = !b.isBotMatch;
+                    const distToMe = Math.hypot(p.x - opp.x, p.y - opp.y);
+                    const toMeAng = Math.atan2(p.y - opp.y, p.x - opp.x);
+                    const oppAtk = opp.baseAtk || p.baseAtk;
+
+                    // (2) 守護彈力網球
+                    if (sk.w_ball > 0) {
+                        const lv = sk.w_ball;
+                        const isEvo = lv >= 5;
+                        const cnt = isEvo ? 6 : lv + 1;
+                        const rad = isEvo ? 92 : 74;
                         for (let i = 0; i < cnt; i++) {
-                            const ang = b.ticks * 0.07 + (i * Math.PI * 2) / cnt;
-                            b.oppOrbitBalls.push({ x: opp.x + Math.cos(ang) * 72, y: opp.y + Math.sin(ang) * 72, r: 10, ownerUid: opp.uid });
+                            const ang = b.ticks * (isEvo ? 0.11 : 0.07) + (i * Math.PI * 2) / cnt;
+                            b.oppOrbitBalls.push({ x: opp.x + Math.cos(ang) * rad, y: opp.y + Math.sin(ang) * rad, r: isEvo ? 13 : 10, isEvo, ownerUid: opp.uid });
                         }
                     }
-                    if (b.isBotMatch && b.ticks % 42 === 0 && Math.hypot(p.x - opp.x, p.y - opp.y) < 560) {
-                        const ang = Math.atan2(p.y - opp.y, p.x - opp.x);
-                        const oppAtk = opp.baseAtk || p.baseAtk;
+
+                    // 僅對視野附近對手渲染其招式特效（避免全圖浪費效能）
+                    if (distToMe > 950) return;
+
+                    // (1) 迴旋肉骨頭
+                    if (sk.w_bone > 0) {
+                        const lv = sk.w_bone;
+                        const interval = Math.max(16, 36 - lv * 4);
+                        if (b.ticks % interval === 0) {
+                            const isEvo = lv >= 5;
+                            const count = isEvo ? 4 : (lv >= 3 ? 2 : 1);
+                            for (let i = 0; i < count; i++) {
+                                const ang = toMeAng + (i - (count - 1) / 2) * 0.18;
+                                b.projectiles.push({
+                                    x: opp.x, y: opp.y,
+                                    vx: Math.cos(ang) * 9.5, vy: Math.sin(ang) * 9.5,
+                                    dmg: oppAtk * 0.85, radius: isEvo ? 14 : 10, pierce: 0,
+                                    isEvo, isEnemyProj: true, isVisualOnly, ownerUid: opp.uid, life: 62, kind: 'bone', hitSet: new Set()
+                                });
+                            }
+                        }
+                    }
+
+                    // (3) 汪汪音波力場
+                    if (sk.w_bark > 0) {
+                        const lv = sk.w_bark;
+                        if (b.ticks % Math.max(30, 62 - lv * 6) === 0) {
+                            b.effects.push({ type: 'ring', x: opp.x, y: opp.y, r: 10, maxR: 85 + lv * 18, color: lv >= 5 ? '#FB7185' : '#F43F5E', life: 16, maxLife: 16 });
+                        }
+                    }
+
+                    // (4) 高爆熱狗飛彈
+                    if (sk.w_hotdog > 0) {
+                        const lv = sk.w_hotdog;
+                        if (b.ticks % Math.max(26, 65 - lv * 7) === 0) {
+                            b.projectiles.push({
+                                x: opp.x, y: opp.y,
+                                vx: Math.cos(toMeAng) * 7.8, vy: Math.sin(toMeAng) * 7.8,
+                                dmg: oppAtk * 0.9, radius: 13, pierce: 0,
+                                isEvo: lv >= 5, isEnemyProj: true, isVisualOnly, ownerUid: opp.uid, life: 72, kind: 'hotdog', hitSet: new Set()
+                            });
+                        }
+                    }
+
+                    // (5) 雷神狗項圈
+                    if (sk.w_lightning > 0) {
+                        const lv = sk.w_lightning;
+                        if (b.ticks % Math.max(26, 56 - lv * 6) === 0 && distToMe <= 300 + 30 * lv) {
+                            b.effects.push({ type: 'lightning', x: p.x, y: p.y, color: lv >= 5 ? '#F43F5E' : '#FB7185', life: 14, maxLife: 14 });
+                        }
+                    }
+
+                    // (6) 海水過濾器
+                    if (sk.w_filter > 0) {
+                        const lv = sk.w_filter;
+                        if (b.ticks % Math.max(26, 54 - lv * 5) === 0) {
+                            b.effects.push({ type: 'ring', x: opp.x, y: opp.y, r: 12, maxR: 92 + lv * 10, color: '#FB7185', life: 15, maxLife: 15 });
+                            const blades = lv >= 5 ? 6 : (lv >= 3 ? 3 : 1);
+                            for (let i = 0; i < blades; i++) {
+                                const ang = lv >= 5 ? (i * Math.PI * 2) / blades : toMeAng + (i - (blades - 1) / 2) * 0.25;
+                                b.projectiles.push({
+                                    x: opp.x, y: opp.y,
+                                    vx: Math.cos(ang) * 10, vy: Math.sin(ang) * 10,
+                                    dmg: oppAtk * 0.7, radius: 13, pierce: 0,
+                                    isEvo: lv >= 5, isEnemyProj: true, isVisualOnly, ownerUid: opp.uid, life: 48, kind: 'waterblade', hitSet: new Set()
+                                });
+                            }
+                        }
+                    }
+
+                    // (7) 暴風彈射飛盤
+                    if (sk.w_frisbee > 0 && b.ticks % Math.max(28, 58 - sk.w_frisbee * 5) === 0) {
                         b.projectiles.push({
                             x: opp.x, y: opp.y,
-                            vx: Math.cos(ang) * 8, vy: Math.sin(ang) * 8,
-                            dmg: oppAtk * 0.85, radius: 11, pierce: 0,
-                            isEvo: false, isEnemyProj: true, ownerUid: opp.uid, life: 60, kind: 'bone', hitSet: new Set()
+                            vx: Math.cos(toMeAng) * 8.5, vy: Math.sin(toMeAng) * 8.5,
+                            dmg: oppAtk * 0.7, radius: 13, pierce: 0,
+                            isEvo: sk.w_frisbee >= 5, isEnemyProj: true, isVisualOnly, ownerUid: opp.uid, life: 70, kind: 'frisbee', hitSet: new Set()
                         });
+                    }
+
+                    // (8) 散彈潔牙骨砲
+                    if (sk.w_shotgun > 0) {
+                        const lv = sk.w_shotgun;
+                        if (b.ticks % Math.max(22, 48 - lv * 5) === 0) {
+                            const pellets = lv >= 5 ? 6 : 3 + Math.floor(lv / 2);
+                            for (let i = 0; i < pellets; i++) {
+                                const ang = toMeAng + (i - (pellets - 1) / 2) * 0.14;
+                                b.projectiles.push({
+                                    x: opp.x, y: opp.y,
+                                    vx: Math.cos(ang) * 11, vy: Math.sin(ang) * 11,
+                                    dmg: oppAtk * 0.5, radius: 8, pierce: 0,
+                                    isEvo: lv >= 5, isEnemyProj: true, isVisualOnly, ownerUid: opp.uid, life: 36, kind: 'bone', hitSet: new Set()
+                                });
+                            }
+                        }
+                    }
+
+                    // (9) 浮游雷射無人機
+                    if (sk.w_drone > 0 && b.ticks % Math.max(18, 34 - sk.w_drone * 4) === 0 && distToMe < 480) {
+                        b.effects.push({ type: 'beam', x1: opp.x - opp.facing * 24, y1: opp.y - 26, x2: p.x, y2: p.y, color: '#FB7185', life: 10, maxLife: 10 });
+                    }
+
+                    // (11) 巨型泰山肉球印
+                    if (sk.w_paw > 0 && b.ticks % Math.max(36, 68 - sk.w_paw * 6) === 0 && distToMe < 440) {
+                        b.effects.push({ type: 'pawslam', x: p.x, y: p.y, r: 72 + sk.w_paw * 10, color: 'rgba(244,63,94,0.7)', life: 20, maxLife: 20 });
+                    }
+
+                    // (13) 辣椒狗糧噴火器
+                    if (sk.w_flamer > 0 && b.ticks % Math.max(12, 20 - sk.w_flamer * 2) === 0) {
+                        const ang = (opp.facing > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.55;
+                        b.projectiles.push({
+                            x: opp.x + opp.facing * 14, y: opp.y,
+                            vx: Math.cos(ang) * 7.5, vy: Math.sin(ang) * 7.5,
+                            dmg: oppAtk * 0.4, radius: 14, pierce: 0,
+                            isEvo: sk.w_flamer >= 5, isEnemyProj: true, isVisualOnly, ownerUid: opp.uid, life: 20, kind: 'flame', hitSet: new Set()
+                        });
+                    }
+
+                    // (16) 甩尾香腸雙節棍
+                    if (sk.w_sausage > 0 && b.ticks % Math.max(24, 46 - sk.w_sausage * 4) === 0) {
+                        b.effects.push({ type: 'slash', x: opp.x, y: opp.y, r: 80 + sk.w_sausage * 6, dir: opp.facing > 0 ? 0 : Math.PI, isEvo: true, life: 12, maxLife: 12 });
+                    }
+
+                    // (19) 極凍骨頭冰霜彈
+                    if (sk.w_icecream > 0 && b.ticks % Math.max(28, 56 - sk.w_icecream * 5) === 0) {
+                        b.projectiles.push({
+                            x: opp.x, y: opp.y,
+                            vx: Math.cos(toMeAng) * 8.5, vy: Math.sin(toMeAng) * 8.5,
+                            dmg: oppAtk * 0.7, radius: 12, pierce: 0,
+                            isEvo: sk.w_icecream >= 5, isEnemyProj: true, isVisualOnly, ownerUid: opp.uid, life: 60, kind: 'frost', hitSet: new Set()
+                        });
+                    }
+
+                    // (20) 神聖號角守護波
+                    if (sk.w_horn > 0 && b.ticks % Math.max(52, 110 - sk.w_horn * 9) === 0) {
+                        const stars = sk.w_horn >= 5 ? 10 : 4 + sk.w_horn;
+                        b.effects.push({ type: 'ring', x: opp.x, y: opp.y, r: 10, maxR: 92, color: '#FB7185', life: 16, maxLife: 16 });
+                        for (let i = 0; i < stars; i++) {
+                            const ang = (i * Math.PI * 2) / stars;
+                            b.projectiles.push({
+                                x: opp.x, y: opp.y,
+                                vx: Math.cos(ang) * 8.5, vy: Math.sin(ang) * 8.5,
+                                dmg: oppAtk * 0.5, radius: 9, pierce: 0,
+                                isEvo: sk.w_horn >= 5, isEnemyProj: true, isVisualOnly, ownerUid: opp.uid, life: 45, kind: 'star', hitSet: new Set()
+                            });
+                        }
                     }
                 });
             }
@@ -3412,7 +3571,11 @@
 
                 if (proj.isEnemyProj) {
                     if (Math.hypot(proj.x - p.x, proj.y - p.y) <= proj.radius + 16) {
-                        applyAntiCheatIncomingDamage(proj.dmg, proj.ownerUid);
+                        if (!proj.isVisualOnly) {
+                            applyAntiCheatIncomingDamage(proj.dmg, proj.ownerUid);
+                        } else {
+                            addParticles(proj.x, proj.y, '#FB7185', 4);
+                        }
                         b.projectiles.splice(i, 1);
                     }
                     continue;
@@ -3643,7 +3806,7 @@
                 document.getElementById('hud-timer').innerText = formatTime(b.elapsedSec);
 
                 if (b.isPvp) {
-                    if ((isRoomHost || b.isIoMode) && b.gems.length < 26 && b.elapsedSec % 4 === 0) {
+                    if ((isRoomHost || b.isIoMode) && b.gems.length < (b.isIoMode ? 65 : 28) && b.elapsedSec % (b.isIoMode ? 2 : 4) === 0) {
                         const a = Math.random() * Math.PI * 2;
                         const r = 60 + Math.random() * (b.arenaRadius - 90);
                         b.gems.push({ id: 'g_' + Date.now() + '_' + Math.random(), x: Math.cos(a) * r, y: Math.sin(a) * r, val: 8, color: '#FBBF24', magnetized: false });
@@ -4009,10 +4172,13 @@
                 });
 
                 b.oppOrbitBalls.forEach(ob => {
-                    ctx.fillStyle = '#F43F5E';
+                    ctx.fillStyle = ob.isEvo ? '#F43F5E' : '#FB7185';
                     ctx.beginPath();
                     ctx.arc(ob.x, ob.y, ob.r, 0, Math.PI * 2);
                     ctx.fill();
+                    ctx.strokeStyle = '#FFE4E6';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
                 });
             }
 
@@ -4062,23 +4228,28 @@
                     ctx.strokeStyle = '#67E8F9';
                     ctx.stroke();
                 } else if (proj.kind === 'flame') {
-                    ctx.fillStyle = 'rgba(249, 115, 22, 0.78)';
+                    ctx.fillStyle = proj.isEnemyProj ? 'rgba(244, 63, 94, 0.82)' : 'rgba(249, 115, 22, 0.78)';
                     ctx.beginPath();
                     ctx.arc(0, 0, proj.radius, 0, Math.PI * 2);
                     ctx.fill();
                 } else if (proj.kind === 'frost') {
-                    ctx.fillStyle = '#67E8F9';
+                    ctx.fillStyle = proj.isEnemyProj ? '#F43F5E' : '#67E8F9';
                     ctx.beginPath();
                     ctx.arc(0, 0, proj.radius * 0.85, 0, Math.PI * 2);
                     ctx.fill();
                 } else if (proj.kind === 'star') {
-                    ctx.fillStyle = '#FEF08A';
+                    ctx.fillStyle = proj.isEnemyProj ? '#FDA4AF' : '#FEF08A';
                     ctx.beginPath();
                     ctx.arc(0, 0, 7, 0, Math.PI * 2);
                     ctx.fill();
                 } else {
-                    ctx.fillStyle = proj.isEnemyProj ? '#FB7185' : (proj.kind === 'hotdog' ? '#F97316' : (proj.isEvo ? '#FACC15' : '#F8FAFC'));
-                    ctx.fillRect(-proj.radius, -4, proj.radius * 2, 8);
+                    ctx.fillStyle = proj.isEnemyProj ? '#F43F5E' : (proj.kind === 'hotdog' ? '#F97316' : (proj.isEvo ? '#FACC15' : '#F8FAFC'));
+                    ctx.fillRect(-proj.radius, -4.5, proj.radius * 2, 9);
+                    if (proj.isEnemyProj) {
+                        ctx.strokeStyle = '#FFE4E6';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(-proj.radius, -4.5, proj.radius * 2, 9);
+                    }
                 }
                 ctx.restore();
             });
@@ -4141,6 +4312,50 @@
             });
 
             ctx.restore();
+
+            // .io / PvP 右上角圓形雷達小地圖
+            if (b.isPvp) {
+                const mapR = 46;
+                const mapX = w - mapR - 14;
+                const mapY = mapR + 14;
+                const scale = (mapR - 5) / b.arenaRadius;
+
+                ctx.save();
+                ctx.fillStyle = 'rgba(9, 13, 22, 0.72)';
+                ctx.strokeStyle = b.isIoMode ? 'rgba(56, 189, 248, 0.65)' : 'rgba(244, 63, 94, 0.65)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(mapX, mapY, mapR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // 場上水晶小點
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+                b.gems.forEach(g => {
+                    ctx.fillRect(mapX + g.x * scale - 1, mapY + g.y * scale - 1, 2, 2);
+                });
+
+                // 對手紅點
+                const radarOpps = b.isIoMode
+                    ? Object.values(b.ioOpponents).filter(o => !o.isDead)
+                    : (b.opponent && !b.opponent.isDead ? [b.opponent] : []);
+                ctx.fillStyle = '#FB7185';
+                radarOpps.forEach(opp => {
+                    ctx.beginPath();
+                    ctx.arc(mapX + opp.x * scale, mapY + opp.y * scale, 3.2, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // 我方綠點
+                ctx.fillStyle = '#34D399';
+                ctx.beginPath();
+                ctx.arc(mapX + p.x * scale, mapY + p.y * scale, 3.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.restore();
+            }
 
             if (joy.active) {
                 const rect = canvas.getBoundingClientRect();
@@ -4334,7 +4549,7 @@
             if (!battle || !battle.isIoMode) return;
             const p = battle.player;
             const spawnAng = Math.random() * Math.PI * 2;
-            const spawnR = 150 + Math.random() * 260;
+            const spawnR = 260 + Math.random() * 980;
             p.x = Math.cos(spawnAng) * spawnR;
             p.y = Math.sin(spawnAng) * spawnR;
             p.hp = p.maxHp;
